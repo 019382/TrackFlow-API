@@ -22,17 +22,54 @@ docker compose up --build -d
 ```
 Esse único comando constrói a imagem da API em Python e sobe automaticamente os três contêineres conectados: **FastAPI** (porta `8000`), **MongoDB** (porta `27017`) e **Redis** (porta `6379`), já criando o banco de dados e todos os índices.
 
-### 3. Testar os endpoints pelo navegador (Swagger UI)
-Abra o navegador e acesse:
-* **Swagger UI:** `http://localhost:8000/docs`
+### 3. Dados Mínimos para Validação Manual (Swagger UI)
+Abra o navegador e acesse **`http://localhost:8000/docs`**. Utilize os payloads abaixo para validar os fluxos principais:
 
-Na interface interativa do Swagger:
-1. Clique em **`POST /deliveries`** $\rightarrow$ **Try it out** $\rightarrow$ **Execute** para cadastrar uma entrega de exemplo.
-2. Clique em **`POST /deliveries/{tracking_code}/events`** $\rightarrow$ informe o `tracking_code` cadastrado acima $\rightarrow$ **Execute** para registrar uma movimentação.
-3. Clique em **`GET /deliveries/{tracking_code}/quick-status`** $\rightarrow$ informe o mesmo `tracking_code` $\rightarrow$ **Execute** para validar a resposta rápida retornada pelo cache do Redis (`"source": "redis_cache"`).
+1. **Cadastrar uma entrega (`POST /deliveries`):**
+```json
+{
+  "tracking_code": "BR20260001",
+  "customer": {
+    "id": "cli_101",
+    "name": "João Silva",
+    "email": "joao@email.com"
+  },
+  "destination": {
+    "city": "Palmas",
+    "state": "TO",
+    "address": "Quadra 104 Sul"
+  },
+  "carrier": "Loggi Express"
+}
+```
 
-### 4. Testar em alto volume (Opcional — Teste de Carga)
-Para simular 500 entregas e 5.000 eventos concorrentes e medir a latência do Redis e do MongoDB:
+2. **Registrar eventos de rastreamento (`POST /deliveries/{tracking_code}/events`):**
+   * Informe `tracking_code = BR20260001` e envie os eventos abaixo:
+```json
+{
+  "status": "EM_TRANSITO",
+  "location": "Centro de Distribuição - Goiânia/GO",
+  "description": "Objeto em transferência entre unidades"
+}
+```
+```json
+{
+  "status": "SAIU_ENTREGA",
+  "location": "Base Operacional - Palmas/TO",
+  "description": "Objeto saiu para entrega ao destinatário"
+}
+```
+
+3. **Validar as consultas:**
+   * **`GET /deliveries/BR20260001/quick-status`**: Retorna o status mais recente diretamente do Redis (`"source": "redis_cache"`).
+   * **`GET /deliveries/BR20260001`**: Retorna os dados completos da entrega já atualizados.
+   * **`GET /deliveries/BR20260001/events`**: Lista o histórico ordenado do evento mais recente para o mais antigo.
+   * **`GET /deliveries/status/SAIU_ENTREGA`**: Filtra entregas pela situação atual.
+   * **`GET /customers/cli_101/deliveries`**: Lista todas as entregas vinculadas ao cliente.
+   * **`GET /deliveries`**: Lista as entregas atualizadas recentemente.
+
+### 4. Testar em Alto Volume (Dataset de Carga Concorrente)
+Para popular automaticamente **500 entregas** e **5.000 eventos simultâneos** (com 2.000 eventos concentrados em `BR202600001`) e medir a latência do Redis e do MongoDB:
 ```bash
 pip install httpx
 python stress_test.py
