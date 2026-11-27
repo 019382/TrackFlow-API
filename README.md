@@ -12,5 +12,5 @@ API desenvolvida com **Python, FastAPI, MongoDB, Redis e Docker** para gerenciam
 ### Passo a passo
 1. Clone o repositório e acesse a pasta:
    ```bash
-   git clone <URL_DO_REPOSITORIO>
-   cd trackflow-api
+   git clone [https://github.com/019382/TrackFlow-API.git](https://github.com/019382/TrackFlow-API.git)
+   cd TrackFlow-API
